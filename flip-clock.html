@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>翻页时钟</title>
+  <style>
+    :root {
+      --bg: #000;
+      --panel: #111;
+      --border: #222;
+      --text: #f5f5f5;
+      --muted: #888;
+      --shadow: rgba(0, 0, 0, 0.7);
+      --font: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--font);
+    }
+
+    .toolbar {
+      position: fixed;
+      top: 20px;
+      right: 22px;
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      color: #9b9b9b;
+      font-size: 14px;
+    }
+
+    .toggle-wrap {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .toolbar input {
+      width: 16px;
+      height: 16px;
+      accent-color: #e6e6e6;
+      cursor: pointer;
+      opacity: 0.7;
+    }
+
+    .toolbar label {
+      cursor: pointer;
+      user-select: none;
+      opacity: 0.8;
+    }
+
+    .icon-btn {
+      width: 26px;
+      height: 26px;
+      padding: 0;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: rgba(240, 240, 240, 0.42);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: color 0.2s ease, background-color 0.2s ease;
+    }
+
+    .icon-btn:hover {
+      color: rgba(240, 240, 240, 0.72);
+      background: rgba(255, 255, 255, 0.06);
+    }
+
+    .icon-btn svg {
+      width: 18px;
+      height: 18px;
+    }
+
+    .clock {
+      display: flex;
+      align-items: center;
+      gap: clamp(14px, 2.6vw, 30px);
+      user-select: none;
+    }
+
+    .separator {
+      font-size: clamp(3rem, 8vw, 7rem);
+      color: var(--muted);
+      transform: translateY(-4%);
+    }
+
+    .unit {
+      width: clamp(155px, 21vw, 280px);
+      aspect-ratio: 5 / 6;
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 14px 24px -16px var(--shadow);
+    }
+
+    .value {
+      font-weight: 700;
+      font-size: clamp(3.6rem, 10vw, 9rem);
+      letter-spacing: 0.04em;
+      line-height: 1;
+      color: var(--text);
+      transform: translateY(-2%);
+    }
+
+    .hidden {
+      display: none;
+    }
+
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.68);
+      display: grid;
+      place-items: center;
+      z-index: 20;
+      padding: 20px;
+    }
+
+    .intro-panel {
+      width: min(520px, 100%);
+      background: #101010;
+      border: 1px solid #2a2a2a;
+      border-radius: 14px;
+      padding: 18px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .intro-panel h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .intro-panel p {
+      margin: 0 0 8px;
+      color: #c7c7c7;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .intro-panel button {
+      margin-top: 4px;
+      border: 1px solid #3b82f6;
+      background: #2563eb;
+      color: #fff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="introOverlay" class="intro-overlay">
+    <div class="intro-panel">
+      <h2>翻页时钟 · 玩法说明</h2>
+      <p>这是一个实时数字时钟：默认显示时分秒。</p>
+      <p>右上角可以勾选「显示秒」，也可以点击图标进入或退出全屏。</p>
+      <button id="startGameBtn" type="button">开始</button>
+    </div>
+  </div>
+
+  <div class="toolbar">
+    <div class="toggle-wrap">
+      <input id="toggle-seconds" type="checkbox" checked>
+      <label for="toggle-seconds">显示秒</label>
+    </div>
+    <button id="fullscreen-btn" class="icon-btn" type="button" aria-label="进入全屏" title="全屏">
+      <svg id="fullscreen-enter-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M8 3H3v5"></path>
+        <path d="M16 3h5v5"></path>
+        <path d="M3 16v5h5"></path>
+        <path d="M21 16v5h-5"></path>
+      </svg>
+      <svg id="fullscreen-exit-icon" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+        <path d="M9 3H3v6"></path>
+        <path d="M15 3h6v6"></path>
+        <path d="M3 15v6h6"></path>
+        <path d="M21 15v6h-6"></path>
+        <path d="M9 9 3 3"></path>
+        <path d="m15 9 6-6"></path>
+        <path d="m9 15-6 6"></path>
+        <path d="m15 15 6 6"></path>
+      </svg>
+    </button>
+  </div>
+
+  <div class="clock" aria-label="当前时间">
+    <div class="unit" data-unit="hours">
+      <span class="value">00</span>
+    </div>
+    <div class="separator">:</div>
+    <div class="unit" data-unit="minutes">
+      <span class="value">00</span>
+    </div>
+    <div class="separator seconds-separator">:</div>
+    <div class="unit" data-unit="seconds">
+      <span class="value">00</span>
+    </div>
+  </div>
+
+  <script>
+    const units = {
+      hours: document.querySelector('[data-unit="hours"]'),
+      minutes: document.querySelector('[data-unit="minutes"]'),
+      seconds: document.querySelector('[data-unit="seconds"]')
+    };
+
+    function pad(value) {
+      return String(value).padStart(2, "0");
+    }
+
+    function setValue(unitEl, value) {
+      unitEl.querySelector(".value").textContent = value;
+    }
+
+    function tick() {
+      const now = new Date();
+      const values = {
+        hours: pad(now.getHours()),
+        minutes: pad(now.getMinutes()),
+        seconds: pad(now.getSeconds())
+      };
+
+      Object.entries(units).forEach(([key, el]) => {
+        setValue(el, values[key]);
+      });
+    }
+
+    const secondsUnit = units.seconds;
+    const secondsSeparator = document.querySelector(".seconds-separator");
+    const toggleSeconds = document.getElementById("toggle-seconds");
+    const fullscreenBtn = document.getElementById("fullscreen-btn");
+    const fullscreenEnterIcon = document.getElementById("fullscreen-enter-icon");
+    const fullscreenExitIcon = document.getElementById("fullscreen-exit-icon");
+
+    toggleSeconds.addEventListener("change", () => {
+      const shouldShow = toggleSeconds.checked;
+      secondsUnit.classList.toggle("hidden", !shouldShow);
+      secondsSeparator.classList.toggle("hidden", !shouldShow);
+    });
+
+    function updateFullscreenIcon() {
+      const isFullscreen = Boolean(document.fullscreenElement);
+      fullscreenEnterIcon.classList.toggle("hidden", isFullscreen);
+      fullscreenExitIcon.classList.toggle("hidden", !isFullscreen);
+      fullscreenBtn.setAttribute("aria-label", isFullscreen ? "退出全屏" : "进入全屏");
+      fullscreenBtn.title = isFullscreen ? "退出全屏" : "全屏";
+    }
+
+    fullscreenBtn.addEventListener("click", async () => {
+      try {
+        if (document.fullscreenElement) {
+          await document.exitFullscreen();
+        } else {
+          await document.documentElement.requestFullscreen();
+        }
+      } catch (error) {
+        // Browsers may block fullscreen without proper user gesture or policy.
+      }
+    });
+
+    document.addEventListener("fullscreenchange", updateFullscreenIcon);
+    updateFullscreenIcon();
+
+    function startClock() {
+      tick();
+      const delay = 1000 - (Date.now() % 1000);
+      setTimeout(() => {
+        tick();
+        setInterval(tick, 1000);
+      }, delay);
+    }
+
+    const introOverlay = document.getElementById("introOverlay");
+    const startGameBtn = document.getElementById("startGameBtn");
+    startGameBtn.addEventListener("click", () => {
+      introOverlay.style.display = "none";
+      startClock();
+    });
+  </script>
+</body>
+</html>

@@ -1,0 +1,710 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>数独小游戏</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel: #ffffff;
+      --line: #cbd5e1;
+      --line-bold: #94a3b8;
+      --text: #111827;
+      --muted: #475569;
+      --accent: #2563eb;
+      --error: #ef4444;
+      --fixed: #000000;
+      --user: #2563eb;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      display: block;
+      padding: 8px;
+      overflow-y: auto;
+    }
+
+    .app {
+      width: min(96vw, 760px);
+      background: var(--panel);
+      border: 1px solid #dbe3ef;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+
+    button, select {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+
+    #board {
+      width: min(66vw, 66vh, 500px);
+      aspect-ratio: 1 / 1;
+      display: grid;
+      grid-template-columns: repeat(9, 1fr);
+      border: 2px solid var(--line-bold);
+      background: #ffffff;
+    }
+
+    .board-area {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: nowrap;
+    }
+
+    .cell {
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      position: relative;
+    }
+
+    .cell input {
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: transparent;
+      text-align: center;
+      color: var(--user);
+      font-size: clamp(16px, 2.8vw, 26px);
+      font-weight: 600;
+      outline: none;
+      position: relative;
+      z-index: 2;
+    }
+
+    .fixed input {
+      color: var(--fixed);
+      font-weight: 700;
+      cursor: default;
+    }
+
+    .note-cell input {
+      color: transparent;
+      caret-color: var(--user);
+    }
+
+    .notes {
+      position: absolute;
+      inset: 3px;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: repeat(3, 1fr);
+      gap: 1px;
+      z-index: 1;
+      pointer-events: none;
+    }
+
+    .note-item {
+      display: grid;
+      place-items: center;
+      font-size: clamp(8px, 1.4vw, 11px);
+      color: transparent;
+      line-height: 1;
+      user-select: none;
+    }
+
+    .note-item.show {
+      color: #64748b;
+    }
+
+    .error input {
+      color: #fecaca;
+      background: rgba(239, 68, 68, 0.3);
+    }
+
+    .border-right {
+      border-right: 2px solid var(--line-bold);
+    }
+
+    .border-bottom {
+      border-bottom: 2px solid var(--line-bold);
+    }
+
+    #msg {
+      min-height: 24px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .ok {
+      color: #34d399 !important;
+      font-weight: 600;
+    }
+
+    #digitTips {
+      width: 190px;
+      border: 1px solid #dbe3ef;
+      border-radius: 10px;
+      padding: 8px;
+      display: grid;
+      gap: 6px;
+      background: #f8fafc;
+    }
+
+    .digit-tip {
+      font-size: 13px;
+      color: var(--muted);
+      border: 1px solid #e2e8f0;
+      background: #ffffff;
+      border-radius: 8px;
+      padding: 6px 8px;
+    }
+
+    .digit-tip.done {
+      color: #065f46;
+      border-color: #34d399;
+      background: #ecfdf5;
+      font-weight: 600;
+    }
+
+    .mode-hint {
+      margin: 2px 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    #noteStatus {
+      color: #1d4ed8;
+      font-weight: 600;
+    }
+
+    #noteStatus.active {
+      color: #1e40af;
+    }
+
+    .guide {
+      margin-top: 12px;
+      border: 1px solid #dbe3ef;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.55;
+    }
+
+    .guide h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: #0f172a;
+    }
+
+    .guide ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .guide li + li {
+      margin-top: 4px;
+    }
+
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: grid;
+      place-items: center;
+      z-index: 40;
+      padding: 16px;
+    }
+
+    .intro-panel {
+      width: min(560px, 100%);
+      background: #ffffff;
+      border: 1px solid #dbe3ef;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 16px 30px rgba(15, 23, 42, 0.16);
+    }
+
+    .intro-panel h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .intro-panel p {
+      margin: 0 0 8px;
+      color: #334155;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .intro-panel button {
+      margin-top: 4px;
+      border: 1px solid #2563eb;
+      background: #2563eb;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="introOverlay" class="intro-overlay">
+    <div class="intro-panel">
+      <h2>数独小游戏 · 玩法说明</h2>
+      <p>目标是把 1-9 填入每行、每列、每个 3x3 宫格且不重复。</p>
+      <p>按 Shift 可切换笔记模式，记录候选数字；也可使用检查/重置按钮辅助游玩。</p>
+      <button id="startGameBtn" type="button">开始游戏</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <h1>数独小游戏</h1>
+    <div class="toolbar">
+      <select id="difficulty">
+        <option value="35">简单</option>
+        <option value="45" selected>中等</option>
+        <option value="55">困难</option>
+      </select>
+      <button id="newGameBtn">新游戏</button>
+      <button id="checkBtn">检查错误</button>
+      <button id="solveBtn">显示答案</button>
+      <button id="resetBtn">清空填写</button>
+    </div>
+    <div class="mode-hint">按 <strong>Shift</strong> 切换笔记模式，当前：<span id="noteStatus">普通模式</span></div>
+    <div class="board-area">
+      <div id="board"></div>
+      <div id="digitTips"></div>
+    </div>
+    <div id="msg">开始游戏吧，输入 1-9。</div>
+    <div class="guide">
+      <h2>数独功能实现原理</h2>
+      <ul>
+        <li>题目生成：先用回溯算法随机填满 9x9 棋盘得到完整解，再按难度尝试挖空；每次挖空都会做解数量检测，仅保留“唯一解”的题面。</li>
+        <li>输入与校验：普通模式输入会写入当前棋盘数据；检查错误时只对玩家填写数字与标准答案逐格比对并高亮错误。</li>
+        <li>完成判断：当棋盘无空格时自动触发正确性判定，全部匹配则显示通关提示。</li>
+        <li>右侧数字提示：实时统计 1-9 的出现次数，显示“剩余数量”；某数字达到 9 个后标记为“已填满”。</li>
+        <li>小笔记功能：每个空格维护一个候选数字集合，可记录多个小数字作为备选；小笔记不计入答案判错逻辑。</li>
+        <li>Shift 切换模式：按 Shift 在普通模式与笔记模式之间切换，便于快速录入正式数字或候选数字。</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById("board");
+    const msgEl = document.getElementById("msg");
+    const difficultyEl = document.getElementById("difficulty");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const checkBtn = document.getElementById("checkBtn");
+    const solveBtn = document.getElementById("solveBtn");
+    const resetBtn = document.getElementById("resetBtn");
+    const noteStatusEl = document.getElementById("noteStatus");
+    const digitTipsEl = document.getElementById("digitTips");
+
+    let puzzle = [];
+    let solution = [];
+    let notes = [];
+    let noteMode = false;
+    let shiftPressed = false;
+
+    function emptyBoard() {
+      return Array.from({ length: 9 }, () => Array(9).fill(0));
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function isValid(board, row, col, num) {
+      for (let i = 0; i < 9; i++) {
+        if (board[row][i] === num) return false;
+        if (board[i][col] === num) return false;
+      }
+      const boxRow = Math.floor(row / 3) * 3;
+      const boxCol = Math.floor(col / 3) * 3;
+      for (let r = boxRow; r < boxRow + 3; r++) {
+        for (let c = boxCol; c < boxCol + 3; c++) {
+          if (board[r][c] === num) return false;
+        }
+      }
+      return true;
+    }
+
+    function fillBoard(board) {
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          if (board[row][col] === 0) {
+            const numbers = shuffle([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+            for (const num of numbers) {
+              if (isValid(board, row, col, num)) {
+                board[row][col] = num;
+                if (fillBoard(board)) return true;
+                board[row][col] = 0;
+              }
+            }
+            return false;
+          }
+        }
+      }
+      return true;
+    }
+
+    function copyBoard(board) {
+      return board.map((row) => row.slice());
+    }
+
+    function emptyNotes() {
+      return Array.from({ length: 9 }, () => Array.from({ length: 9 }, () => new Set()));
+    }
+
+    function makePuzzle(fullBoard, blanks) {
+      const pz = copyBoard(fullBoard);
+      const cells = [];
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          cells.push([row, col]);
+        }
+      }
+      shuffle(cells);
+
+      let removed = 0;
+      for (const [row, col] of cells) {
+        if (removed >= blanks) break;
+        const backup = pz[row][col];
+        pz[row][col] = 0;
+
+        // 每次挖空后检测题面是否仍为唯一解，非唯一则回退。
+        if (countSolutions(pz, 2) !== 1) {
+          pz[row][col] = backup;
+          continue;
+        }
+        removed++;
+      }
+      return pz;
+    }
+
+    function findEmptyCell(board) {
+      for (let row = 0; row < 9; row++) {
+        for (let col = 0; col < 9; col++) {
+          if (board[row][col] === 0) return [row, col];
+        }
+      }
+      return null;
+    }
+
+    function countSolutions(board, limit = 2) {
+      const work = copyBoard(board);
+      let count = 0;
+
+      function dfs() {
+        if (count >= limit) return;
+        const pos = findEmptyCell(work);
+        if (!pos) {
+          count++;
+          return;
+        }
+
+        const [row, col] = pos;
+        for (let num = 1; num <= 9; num++) {
+          if (!isValid(work, row, col, num)) continue;
+          work[row][col] = num;
+          dfs();
+          work[row][col] = 0;
+          if (count >= limit) return;
+        }
+      }
+
+      dfs();
+      return count;
+    }
+
+    function renderBoard() {
+      boardEl.innerHTML = "";
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell";
+          if (c === 2 || c === 5) cell.classList.add("border-right");
+          if (r === 2 || r === 5) cell.classList.add("border-bottom");
+
+          const input = document.createElement("input");
+          input.maxLength = 1;
+          input.dataset.row = String(r);
+          input.dataset.col = String(c);
+          input.inputMode = "numeric";
+
+          if (puzzle[r][c] !== 0) {
+            input.value = String(puzzle[r][c]);
+            input.readOnly = true;
+            cell.classList.add("fixed");
+          } else {
+            input.value = "";
+            input.addEventListener("input", onInput);
+            input.addEventListener("keydown", onKeyDown);
+
+            const notesEl = document.createElement("div");
+            notesEl.className = "notes";
+            for (let n = 1; n <= 9; n++) {
+              const noteItem = document.createElement("span");
+              noteItem.className = "note-item";
+              noteItem.textContent = String(n);
+              if (notes[r][c].has(n)) noteItem.classList.add("show");
+              notesEl.appendChild(noteItem);
+            }
+            cell.appendChild(notesEl);
+          }
+
+          if (!input.readOnly && puzzle[r][c] === 0 && notes[r][c].size > 0) {
+            cell.classList.add("note-cell");
+          }
+
+          cell.appendChild(input);
+          boardEl.appendChild(cell);
+        }
+      }
+      updateDigitTips();
+    }
+
+    function onInput(e) {
+      const input = e.target;
+      input.value = input.value.replace(/[^1-9]/g, "");
+      const row = Number(input.dataset.row);
+      const col = Number(input.dataset.col);
+      const cell = input.parentElement;
+      const val = input.value === "" ? 0 : Number(input.value);
+
+      if (noteMode) {
+        if (val !== 0) {
+          toggleNote(row, col, val);
+          refreshCellNotes(cell, row, col);
+        }
+        input.value = puzzle[row][col] === 0 ? "" : String(puzzle[row][col]);
+      } else {
+        puzzle[row][col] = val;
+        notes[row][col].clear();
+        refreshCellNotes(cell, row, col);
+      }
+
+      clearErrorStyles();
+      updateDigitTips();
+      if (isCompleted()) {
+        if (isBoardCorrect()) {
+          msgEl.textContent = "恭喜你，完成了数独！";
+          msgEl.classList.add("ok");
+        } else {
+          msgEl.textContent = "已填满，但有错误，试试检查按钮。";
+          msgEl.classList.remove("ok");
+        }
+      } else {
+        msgEl.textContent = "继续加油，输入 1-9。";
+        msgEl.classList.remove("ok");
+      }
+    }
+
+    function onKeyDown(e) {
+      if (!noteMode) return;
+      const input = e.target;
+      const row = Number(input.dataset.row);
+      const col = Number(input.dataset.col);
+      const cell = input.parentElement;
+
+      if (e.key === "Backspace" || e.key === "Delete") {
+        notes[row][col].clear();
+        refreshCellNotes(cell, row, col);
+      }
+    }
+
+    function toggleNote(row, col, num) {
+      if (puzzle[row][col] !== 0) return;
+      if (notes[row][col].has(num)) {
+        notes[row][col].delete(num);
+      } else {
+        notes[row][col].add(num);
+      }
+    }
+
+    function refreshCellNotes(cell, row, col) {
+      const noteItems = cell.querySelectorAll(".note-item");
+      noteItems.forEach((item, idx) => {
+        const noteNum = idx + 1;
+        item.classList.toggle("show", notes[row][col].has(noteNum));
+      });
+      cell.classList.toggle("note-cell", notes[row][col].size > 0 && puzzle[row][col] === 0);
+    }
+
+    function updateDigitTips() {
+      const counts = Array(10).fill(0);
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          const val = puzzle[r][c];
+          if (val >= 1 && val <= 9) counts[val]++;
+        }
+      }
+
+      digitTipsEl.innerHTML = "";
+      for (let n = 1; n <= 9; n++) {
+        const remain = 9 - counts[n];
+        const item = document.createElement("div");
+        item.className = "digit-tip";
+        if (remain === 0) {
+          item.classList.add("done");
+          item.textContent = `${n} 已填满`;
+        } else {
+          item.textContent = `${n} 剩余 ${remain}`;
+        }
+        digitTipsEl.appendChild(item);
+      }
+    }
+
+    function updateNoteStatus() {
+      noteStatusEl.textContent = noteMode ? "笔记模式" : "普通模式";
+      noteStatusEl.classList.toggle("active", noteMode);
+    }
+
+    function isCompleted() {
+      return puzzle.every((row) => row.every((n) => n !== 0));
+    }
+
+    function clearErrorStyles() {
+      boardEl.querySelectorAll(".cell").forEach((cell) => cell.classList.remove("error"));
+    }
+
+    function isBoardCorrect() {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (puzzle[r][c] !== solution[r][c]) return false;
+        }
+      }
+      return true;
+    }
+
+    function checkBoard() {
+      clearErrorStyles();
+      let errors = 0;
+      const inputs = boardEl.querySelectorAll("input");
+      inputs.forEach((input) => {
+        const row = Number(input.dataset.row);
+        const col = Number(input.dataset.col);
+        if (!input.readOnly && puzzle[row][col] !== 0 && puzzle[row][col] !== solution[row][col]) {
+          input.parentElement.classList.add("error");
+          errors++;
+        }
+      });
+      if (errors === 0) {
+        msgEl.textContent = "当前没有发现错误。";
+        msgEl.classList.add("ok");
+      } else {
+        msgEl.textContent = `发现 ${errors} 处错误。`;
+        msgEl.classList.remove("ok");
+      }
+    }
+
+    function solveBoard() {
+      puzzle = copyBoard(solution);
+      notes = emptyNotes();
+      renderBoard();
+      updateDigitTips();
+      msgEl.textContent = "答案已显示。";
+      msgEl.classList.add("ok");
+    }
+
+    function resetBoard() {
+      for (let r = 0; r < 9; r++) {
+        for (let c = 0; c < 9; c++) {
+          if (puzzle[r][c] !== 0 && solution[r][c] === puzzle[r][c] && !isFixedCell(r, c)) {
+            puzzle[r][c] = 0;
+          }
+        }
+      }
+      renderBoard();
+      msgEl.textContent = "已清空你填写的数字。";
+      msgEl.classList.remove("ok");
+    }
+
+    function isFixedCell(row, col) {
+      return initialPuzzle[row][col] !== 0;
+    }
+
+    let initialPuzzle = emptyBoard();
+
+    function startGame() {
+      msgEl.textContent = "正在生成新游戏...";
+      msgEl.classList.remove("ok");
+
+      const full = emptyBoard();
+      fillBoard(full);
+      solution = copyBoard(full);
+      puzzle = makePuzzle(full, Number(difficultyEl.value));
+      initialPuzzle = copyBoard(puzzle);
+      notes = emptyNotes();
+      renderBoard();
+      updateDigitTips();
+
+      msgEl.textContent = "新游戏开始，输入 1-9。";
+      updateNoteStatus();
+    }
+
+    newGameBtn.addEventListener("click", startGame);
+    checkBtn.addEventListener("click", checkBoard);
+    solveBtn.addEventListener("click", solveBoard);
+    document.addEventListener("keydown", (e) => {
+      if (e.key !== "Shift" || shiftPressed) return;
+      shiftPressed = true;
+      noteMode = !noteMode;
+      updateNoteStatus();
+      msgEl.textContent = noteMode ? "笔记模式已开启：输入 1-9 可添加/取消候选。" : "笔记模式已关闭：输入会直接填入答案。";
+      msgEl.classList.remove("ok");
+    });
+
+    document.addEventListener("keyup", (e) => {
+      if (e.key === "Shift") shiftPressed = false;
+    });
+    resetBtn.addEventListener("click", () => {
+      puzzle = copyBoard(initialPuzzle);
+      notes = emptyNotes();
+      renderBoard();
+      updateDigitTips();
+      msgEl.textContent = "已恢复到初始题面。";
+      msgEl.classList.remove("ok");
+    });
+
+    const introOverlay = document.getElementById("introOverlay");
+    const startGameBtn = document.getElementById("startGameBtn");
+    startGameBtn.addEventListener("click", () => {
+      introOverlay.style.display = "none";
+      startGame();
+    });
+  </script>
+</body>
+</html>

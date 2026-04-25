@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>滑块拼图 · 益智小游戏</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --panel: #ffffff;
+      --line: #dbe3ef;
+      --text: #0f172a;
+      --muted: #475569;
+      --accent: #2563eb;
+      --tile: #eff6ff;
+      --tile-line: #bfdbfe;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      padding: 14px;
+    }
+    .app {
+      width: min(95vw, 560px);
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+      padding: 14px;
+    }
+    .head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 28px;
+    }
+    .stats {
+      display: flex;
+      gap: 8px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .stats strong { color: var(--text); }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    button, select {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 8px 10px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+    button:hover, select:hover { border-color: var(--accent); }
+    #msg {
+      min-height: 18px;
+      color: var(--muted);
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .board {
+      width: min(86vw, 460px);
+      aspect-ratio: 1 / 1;
+      margin: 0 auto;
+      background: #e2e8f0;
+      border: 2px solid #94a3b8;
+      border-radius: 10px;
+      display: grid;
+      gap: 8px;
+      padding: 8px;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .tile {
+      border: 1px solid var(--tile-line);
+      background: var(--tile);
+      border-radius: 8px;
+      display: grid;
+      place-items: center;
+      font-size: clamp(20px, 4.6vw, 34px);
+      font-weight: 700;
+      color: #1e3a8a;
+      cursor: pointer;
+    }
+    .tile.empty {
+      border-color: transparent;
+      background: transparent;
+      cursor: default;
+    }
+    .intro-overlay {
+      position: fixed; inset: 0; z-index: 20;
+      background: rgba(15, 23, 42, 0.45);
+      display: grid; place-items: center; padding: 16px;
+    }
+    .intro-panel {
+      width: min(560px, 100%);
+      background: #ffffff;
+      border: 1px solid #dbe3ef;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 16px 30px rgba(15, 23, 42, 0.16);
+    }
+    .intro-panel h2 { margin: 0 0 8px; }
+    .intro-panel p { margin: 0 0 8px; color: #334155; font-size: 14px; line-height: 1.6; }
+  </style>
+</head>
+<body>
+  <div id="introOverlay" class="intro-overlay">
+    <div class="intro-panel">
+      <h2>滑块拼图 · 玩法说明</h2>
+      <p>点击与空白格相邻的数字块即可移动，目标是把数字按顺序还原。</p>
+      <p>支持 3x3 和 4x4 两种难度，键盘方向键也可以操作。</p>
+      <button id="startGameBtn" type="button">开始游戏</button>
+    </div>
+  </div>
+
+  <main class="app">
+    <div class="head">
+      <h1>滑块拼图</h1>
+      <div class="stats">
+        <span>步数：<strong id="steps">0</strong></span>
+        <span>用时：<strong id="time">0</strong>s</span>
+      </div>
+    </div>
+    <div class="toolbar">
+      <div>
+        <select id="size">
+          <option value="3">3 x 3</option>
+          <option value="4" selected>4 x 4</option>
+        </select>
+      </div>
+      <button id="shuffleBtn" type="button">重新打乱</button>
+    </div>
+    <div id="msg">点击开始，或使用方向键移动。</div>
+    <section id="board" class="board"></section>
+  </main>
+
+  <script>
+    const boardEl = document.getElementById("board");
+    const sizeEl = document.getElementById("size");
+    const shuffleBtn = document.getElementById("shuffleBtn");
+    const stepsEl = document.getElementById("steps");
+    const timeEl = document.getElementById("time");
+    const msgEl = document.getElementById("msg");
+
+    let size = 4;
+    let cells = [];
+    let steps = 0;
+    let timer = 0;
+    let timerId = null;
+    let started = false;
+
+    function solvedCells(n) {
+      const arr = [];
+      for (let i = 1; i < n * n; i++) arr.push(i);
+      arr.push(0);
+      return arr;
+    }
+
+    function resetStats() {
+      steps = 0;
+      timer = 0;
+      started = false;
+      if (timerId) clearInterval(timerId);
+      timerId = null;
+      stepsEl.textContent = "0";
+      timeEl.textContent = "0";
+    }
+
+    function startTimer() {
+      if (started) return;
+      started = true;
+      timerId = setInterval(() => {
+        timer++;
+        timeEl.textContent = String(timer);
+      }, 1000);
+    }
+
+    function findEmpty() {
+      return cells.indexOf(0);
+    }
+
+    function canSwap(i, j) {
+      const r1 = Math.floor(i / size), c1 = i % size;
+      const r2 = Math.floor(j / size), c2 = j % size;
+      return Math.abs(r1 - r2) + Math.abs(c1 - c2) === 1;
+    }
+
+    function isSolved() {
+      for (let i = 0; i < cells.length - 1; i++) {
+        if (cells[i] !== i + 1) return false;
+      }
+      return cells[cells.length - 1] === 0;
+    }
+
+    function render() {
+      boardEl.style.gridTemplateColumns = `repeat(${size}, 1fr)`;
+      boardEl.innerHTML = "";
+      cells.forEach((v, i) => {
+        const tile = document.createElement("button");
+        tile.type = "button";
+        tile.className = "tile";
+        if (v === 0) {
+          tile.classList.add("empty");
+          tile.disabled = true;
+        } else {
+          tile.textContent = String(v);
+          tile.addEventListener("click", () => moveTile(i));
+        }
+        boardEl.appendChild(tile);
+      });
+      stepsEl.textContent = String(steps);
+    }
+
+    function moveTile(index) {
+      const empty = findEmpty();
+      if (!canSwap(index, empty)) return;
+      startTimer();
+      [cells[index], cells[empty]] = [cells[empty], cells[index]];
+      steps++;
+      render();
+      if (isSolved()) {
+        if (timerId) clearInterval(timerId);
+        msgEl.textContent = `完成！共 ${steps} 步，用时 ${timer} 秒。`;
+      } else {
+        msgEl.textContent = "继续还原数字顺序。";
+      }
+    }
+
+    function shuffle(times = 220) {
+      cells = solvedCells(size);
+      let empty = findEmpty();
+      for (let t = 0; t < times; t++) {
+        const neighbors = [];
+        const r = Math.floor(empty / size), c = empty % size;
+        const cand = [
+          [r - 1, c], [r + 1, c], [r, c - 1], [r, c + 1]
+        ];
+        for (const [nr, nc] of cand) {
+          if (nr >= 0 && nr < size && nc >= 0 && nc < size) neighbors.push(nr * size + nc);
+        }
+        const pick = neighbors[(Math.random() * neighbors.length) | 0];
+        [cells[pick], cells[empty]] = [cells[empty], cells[pick]];
+        empty = pick;
+      }
+    }
+
+    function startNewGame() {
+      size = Number(sizeEl.value);
+      resetStats();
+      shuffle();
+      render();
+      msgEl.textContent = "点击数字块或方向键移动。";
+    }
+
+    function moveByKey(key) {
+      const empty = findEmpty();
+      const r = Math.floor(empty / size), c = empty % size;
+      let target = -1;
+      if (key === "ArrowUp" && r + 1 < size) target = (r + 1) * size + c;
+      if (key === "ArrowDown" && r - 1 >= 0) target = (r - 1) * size + c;
+      if (key === "ArrowLeft" && c + 1 < size) target = r * size + (c + 1);
+      if (key === "ArrowRight" && c - 1 >= 0) target = r * size + (c - 1);
+      if (target >= 0) moveTile(target);
+    }
+
+    window.addEventListener("keydown", (e) => {
+      if (!["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
+      e.preventDefault();
+      moveByKey(e.key);
+    });
+
+    sizeEl.addEventListener("change", startNewGame);
+    shuffleBtn.addEventListener("click", startNewGame);
+
+    const introOverlay = document.getElementById("introOverlay");
+    const startGameBtn = document.getElementById("startGameBtn");
+    startGameBtn.addEventListener("click", () => {
+      introOverlay.style.display = "none";
+      startNewGame();
+    });
+  </script>
+</body>
+</html>

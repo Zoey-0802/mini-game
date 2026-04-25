@@ -1,0 +1,686 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>扫雷小游戏</title>
+  <style>
+    :root {
+      --bg: #ffffff;
+      --panel: #ffffff;
+      --line: #cbd5e1;
+      --line-bold: #94a3b8;
+      --text: #111827;
+      --muted: #475569;
+      --accent: #2563eb;
+      --error: #ef4444;
+      --covered: #e2e8f0;
+      --covered-hover: #dbeafe;
+      --revealed: #ffffff;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      display: block;
+      padding: 8px;
+      overflow-y: auto;
+    }
+
+    .app {
+      width: min(96vw, 760px);
+      background: var(--panel);
+      border: 1px solid #dbe3ef;
+      border-radius: 16px;
+      padding: 14px;
+      box-shadow: 0 14px 30px rgba(15, 23, 42, 0.08);
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 24px;
+    }
+
+    .toolbar {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+      align-items: center;
+    }
+
+    button, select {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: var(--text);
+      border-radius: 10px;
+      padding: 9px 12px;
+      font-size: 14px;
+      cursor: pointer;
+    }
+
+    button:hover, select:hover {
+      border-color: var(--accent);
+    }
+
+    button:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    .stats-bar {
+      display: flex;
+      gap: 12px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      font-size: 14px;
+      color: var(--muted);
+    }
+
+    .stats-bar strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .board-area {
+      display: flex;
+      gap: 12px;
+      align-items: flex-start;
+      flex-wrap: wrap;
+    }
+
+    #board {
+      display: grid;
+      gap: 0;
+      border: 2px solid var(--line-bold);
+      background: var(--line-bold);
+      width: fit-content;
+      max-width: 100%;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    .cell {
+      width: var(--cell-size);
+      height: var(--cell-size);
+      min-width: 22px;
+      min-height: 22px;
+      border: 1px solid var(--line);
+      display: grid;
+      place-items: center;
+      font-weight: 700;
+      font-size: clamp(12px, calc(var(--cell-size) * 0.45), 18px);
+      line-height: 1;
+      cursor: pointer;
+    }
+
+    .cell.covered {
+      background: var(--covered);
+    }
+
+    .cell.covered:not(.flagged):hover {
+      background: var(--covered-hover);
+    }
+
+    .cell.revealed {
+      background: var(--revealed);
+      cursor: default;
+    }
+
+    .cell.revealed.mine {
+      background: #fecaca;
+    }
+
+    .cell.revealed.mine-hit {
+      background: #fca5a5;
+      outline: 2px solid var(--error);
+      outline-offset: -2px;
+    }
+
+    .cell.flagged.covered {
+      cursor: pointer;
+    }
+
+    .cell.n1 { color: #2563eb; }
+    .cell.n2 { color: #059669; }
+    .cell.n3 { color: #dc2626; }
+    .cell.n4 { color: #7c3aed; }
+    .cell.n5 { color: #b45309; }
+    .cell.n6 { color: #0891b2; }
+    .cell.n7 { color: #0f172a; }
+    .cell.n8 { color: #64748b; }
+
+    .flag-icon {
+      font-size: clamp(11px, calc(var(--cell-size) * 0.42), 16px);
+      line-height: 1;
+    }
+
+    .mine-icon {
+      font-size: clamp(11px, calc(var(--cell-size) * 0.4), 15px);
+    }
+
+    #msg {
+      min-height: 24px;
+      color: var(--muted);
+      font-size: 14px;
+      margin-top: 10px;
+    }
+
+    .ok {
+      color: #34d399 !important;
+      font-weight: 600;
+    }
+
+    .bad {
+      color: var(--error) !important;
+      font-weight: 600;
+    }
+
+    #sidePanel {
+      width: min(100%, 200px);
+      border: 1px solid #dbe3ef;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      font-size: 13px;
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    #sidePanel h3 {
+      margin: 0 0 8px;
+      font-size: 14px;
+      color: #0f172a;
+    }
+
+    #sidePanel ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    #sidePanel li + li {
+      margin-top: 4px;
+    }
+
+    .mode-hint {
+      margin: 0 0 10px;
+      font-size: 13px;
+      color: var(--muted);
+    }
+
+    .guide {
+      margin-top: 12px;
+      border: 1px solid #dbe3ef;
+      border-radius: 10px;
+      padding: 10px 12px;
+      background: #f8fafc;
+      font-size: 13px;
+      color: #334155;
+      line-height: 1.55;
+    }
+
+    .guide h2 {
+      margin: 0 0 6px;
+      font-size: 14px;
+      color: #0f172a;
+    }
+
+    .guide ul {
+      margin: 0;
+      padding-left: 18px;
+    }
+
+    .guide li + li {
+      margin-top: 4px;
+    }
+
+    .intro-overlay {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: grid;
+      place-items: center;
+      z-index: 40;
+      padding: 16px;
+    }
+
+    .intro-panel {
+      width: min(560px, 100%);
+      background: #ffffff;
+      border: 1px solid #dbe3ef;
+      border-radius: 14px;
+      padding: 16px;
+      box-shadow: 0 16px 30px rgba(15, 23, 42, 0.16);
+    }
+
+    .intro-panel h2 {
+      margin: 0 0 8px;
+      font-size: 20px;
+    }
+
+    .intro-panel p {
+      margin: 0 0 8px;
+      color: #334155;
+      line-height: 1.6;
+      font-size: 14px;
+    }
+
+    .intro-panel button {
+      margin-top: 4px;
+      border: 1px solid #2563eb;
+      background: #2563eb;
+      color: #ffffff;
+      border-radius: 8px;
+      padding: 8px 12px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+  </style>
+</head>
+<body>
+  <div id="introOverlay" class="intro-overlay">
+    <div class="intro-panel">
+      <h2>扫雷小游戏 · 玩法说明</h2>
+      <p>左键翻开格子，右键插旗（触屏可长按插旗）。</p>
+      <p>目标是翻开所有非雷格子，踩雷则失败。</p>
+      <button id="startGameBtn" type="button">开始游戏</button>
+    </div>
+  </div>
+
+  <div class="app">
+    <h1>扫雷小游戏</h1>
+    <div class="toolbar">
+      <select id="difficulty">
+        <option value="9,9,10">简单 9×9</option>
+        <option value="12,12,24" selected>中等 12×12</option>
+        <option value="16,16,40">困难 16×16</option>
+      </select>
+      <button id="newGameBtn">新游戏</button>
+    </div>
+    <div class="mode-hint">左键翻开格子，右键（或长按触屏）插旗/取消旗子。</div>
+    <div class="stats-bar">
+      <span>剩余地雷：<strong id="mineCount">—</strong></span>
+      <span>用时：<strong id="timer">0</strong> 秒</span>
+    </div>
+    <div class="board-area">
+      <div id="board" style="--cell-size: 28px;"></div>
+      <aside id="sidePanel">
+        <h3>操作说明</h3>
+        <ul>
+          <li>数字表示周围 8 格中地雷的数量。</li>
+          <li>翻开空白格会自动连锁翻开相邻区域。</li>
+          <li>全部非雷格翻开即胜利；踩到雷即失败。</li>
+        </ul>
+      </aside>
+    </div>
+    <div id="msg">选择难度后点击「新游戏」，或先点棋盘开始。</div>
+    <div class="guide">
+      <h2>扫雷功能实现原理</h2>
+      <ul>
+        <li>地雷布置：首次左键翻开时才随机布雷，并排除该格及其周围 8 格，保证起手不会点到雷且通常能展开一片「安全区」。</li>
+        <li>翻开逻辑：若格子数字为 0，用广度优先搜索向四周扩散，直到遇到带数字的边界。</li>
+        <li>胜负判定：当所有非雷格均被翻开时判胜；左键翻到地雷时判负并展示全部地雷位置。</li>
+        <li>旗子与计数：右键切换旗子状态；顶部「剩余地雷」为总雷数减去已插旗数，便于核对。</li>
+      </ul>
+    </div>
+  </div>
+
+  <script>
+    const boardEl = document.getElementById("board");
+    const msgEl = document.getElementById("msg");
+    const difficultyEl = document.getElementById("difficulty");
+    const newGameBtn = document.getElementById("newGameBtn");
+    const mineCountEl = document.getElementById("mineCount");
+    const timerEl = document.getElementById("timer");
+
+    let rows = 12;
+    let cols = 12;
+    let mineTotal = 24;
+
+    let mines = null;
+    let revealed = null;
+    let flagged = null;
+    let started = false;
+    let over = false;
+    let won = false;
+    let firstRow = -1;
+    let firstCol = -1;
+    let timerId = null;
+    let seconds = 0;
+
+    function parseDifficulty() {
+      const [r, c, m] = difficultyEl.value.split(",").map(Number);
+      rows = r;
+      cols = c;
+      mineTotal = m;
+    }
+
+    function shuffle(arr) {
+      for (let i = arr.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+      }
+      return arr;
+    }
+
+    function idx(r, c) {
+      return r * cols + c;
+    }
+
+    function neighbors(r, c) {
+      const list = [];
+      for (let dr = -1; dr <= 1; dr++) {
+        for (let dc = -1; dc <= 1; dc++) {
+          if (dr === 0 && dc === 0) continue;
+          const nr = r + dr;
+          const nc = c + dc;
+          if (nr >= 0 && nr < rows && nc >= 0 && nc < cols) list.push([nr, nc]);
+        }
+      }
+      return list;
+    }
+
+    function countAdjacentMines(r, c) {
+      let n = 0;
+      for (const [nr, nc] of neighbors(r, c)) {
+        if (mines[idx(nr, nc)]) n++;
+      }
+      return n;
+    }
+
+    function placeMines(safeR, safeC) {
+      const banned = new Set();
+      banned.add(idx(safeR, safeC));
+      for (const [nr, nc] of neighbors(safeR, safeC)) {
+        banned.add(idx(nr, nc));
+      }
+
+      const candidates = [];
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const i = idx(r, c);
+          if (!banned.has(i)) candidates.push(i);
+        }
+      }
+
+      shuffle(candidates);
+      mines = new Array(rows * cols).fill(false);
+      const place = Math.min(mineTotal, candidates.length);
+      for (let k = 0; k < place; k++) {
+        mines[candidates[k]] = true;
+      }
+    }
+
+    function stopTimer() {
+      if (timerId !== null) {
+        clearInterval(timerId);
+        timerId = null;
+      }
+    }
+
+    function startTimer() {
+      stopTimer();
+      seconds = 0;
+      timerEl.textContent = "0";
+      timerId = setInterval(() => {
+        seconds++;
+        timerEl.textContent = String(seconds);
+      }, 1000);
+    }
+
+    function updateMineLabel() {
+      let flags = 0;
+      for (let i = 0; i < flagged.length; i++) {
+        if (flagged[i]) flags++;
+      }
+      const actualMines = mines ? mines.filter(Boolean).length : mineTotal;
+      mineCountEl.textContent = String(Math.max(0, actualMines - flags));
+    }
+
+    function setMessage(text, cls) {
+      msgEl.textContent = text;
+      msgEl.classList.remove("ok", "bad");
+      if (cls) msgEl.classList.add(cls);
+    }
+
+    function cellSizePx() {
+      const maxW = Math.min(window.innerWidth * 0.92 - 40, 520);
+      const maxH = window.innerHeight * 0.5;
+      const byW = maxW / cols;
+      const byH = maxH / rows;
+      return Math.max(22, Math.min(32, Math.floor(Math.min(byW, byH))));
+    }
+
+    function renderBoard() {
+      const sz = cellSizePx();
+      boardEl.style.setProperty("--cell-size", sz + "px");
+      boardEl.style.gridTemplateColumns = `repeat(${cols}, 1fr)`;
+      boardEl.innerHTML = "";
+
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const cell = document.createElement("div");
+          cell.className = "cell covered";
+          cell.dataset.r = String(r);
+          cell.dataset.c = String(c);
+
+          cell.addEventListener("click", onLeftClick);
+          cell.addEventListener("contextmenu", onRightClick);
+          let longPressTimer = null;
+          cell.addEventListener(
+            "touchstart",
+            (e) => {
+              if (over) return;
+              longPressTimer = setTimeout(() => {
+                longPressTimer = null;
+                e.preventDefault();
+                toggleFlag(r, c);
+              }, 500);
+            },
+            { passive: false }
+          );
+          cell.addEventListener("touchend", () => {
+            if (longPressTimer) clearTimeout(longPressTimer);
+            longPressTimer = null;
+          });
+          cell.addEventListener("touchmove", () => {
+            if (longPressTimer) {
+              clearTimeout(longPressTimer);
+              longPressTimer = null;
+            }
+          });
+
+          boardEl.appendChild(cell);
+        }
+      }
+      refreshCells();
+      updateMineLabel();
+    }
+
+    function refreshCells() {
+      const cells = boardEl.querySelectorAll(".cell");
+      cells.forEach((el) => {
+        const r = Number(el.dataset.r);
+        const c = Number(el.dataset.c);
+        const i = idx(r, c);
+        el.className = "cell";
+        el.textContent = "";
+
+        if (!mines) {
+          el.classList.add("covered");
+          return;
+        }
+
+        if (revealed[i]) {
+          el.classList.add("revealed");
+          if (mines[i]) {
+            el.classList.add("mine");
+            if (over && !won && r === firstRow && c === firstCol) {
+              el.classList.add("mine-hit");
+            }
+            const span = document.createElement("span");
+            span.className = "mine-icon";
+            span.textContent = "●";
+            el.appendChild(span);
+          } else {
+            const n = countAdjacentMines(r, c);
+            if (n > 0) {
+              el.textContent = String(n);
+              el.classList.add("n" + n);
+            }
+          }
+        } else {
+          el.classList.add("covered");
+          if (flagged[i]) {
+            el.classList.add("flagged");
+            const span = document.createElement("span");
+            span.className = "flag-icon";
+            span.textContent = "⚑";
+            el.appendChild(span);
+          }
+        }
+      });
+    }
+
+    function reveal(r, c) {
+      const i = idx(r, c);
+      if (revealed[i] || flagged[i]) return;
+
+      if (!started) {
+        started = true;
+        firstRow = r;
+        firstCol = c;
+        placeMines(r, c);
+        startTimer();
+      }
+
+      if (mines[i]) {
+        over = true;
+        for (let j = 0; j < mines.length; j++) {
+          if (mines[j]) revealed[j] = true;
+        }
+        stopTimer();
+        setMessage("踩到地雷了！可以点击「新游戏」再来一局。", "bad");
+        refreshCells();
+        return;
+      }
+
+      const queue = [[r, c]];
+      const seen = new Set([i]);
+
+      while (queue.length) {
+        const [cr, cc] = queue.shift();
+        const ci = idx(cr, cc);
+        if (revealed[ci] || flagged[ci]) continue;
+        revealed[ci] = true;
+
+        const n = countAdjacentMines(cr, cc);
+        if (n === 0) {
+          for (const [nr, nc] of neighbors(cr, cc)) {
+            const ni = idx(nr, nc);
+            if (!seen.has(ni)) {
+              seen.add(ni);
+              queue.push([nr, nc]);
+            }
+          }
+        }
+      }
+
+      checkWin();
+      refreshCells();
+      updateMineLabel();
+    }
+
+    function checkWin() {
+      let unrevealedSafe = 0;
+      for (let i = 0; i < mines.length; i++) {
+        if (!mines[i] && !revealed[i]) unrevealedSafe++;
+      }
+      if (unrevealedSafe === 0) {
+        won = true;
+        over = true;
+        stopTimer();
+        setMessage("恭喜你，扫清全部安全格！", "ok");
+      }
+    }
+
+    function onLeftClick(e) {
+      if (e.button !== 0) return;
+      if (over) return;
+      const el = e.currentTarget;
+      const r = Number(el.dataset.r);
+      const c = Number(el.dataset.c);
+      const i = idx(r, c);
+      if (mines && flagged[i]) return;
+      reveal(r, c);
+    }
+
+    function onRightClick(e) {
+      e.preventDefault();
+      if (over) return;
+      const el = e.currentTarget;
+      const r = Number(el.dataset.r);
+      const c = Number(el.dataset.c);
+      toggleFlag(r, c);
+    }
+
+    function toggleFlag(r, c) {
+      if (!mines) return;
+      const i = idx(r, c);
+      if (revealed[i]) return;
+      flagged[i] = !flagged[i];
+      refreshCells();
+      updateMineLabel();
+    }
+
+    function resetState() {
+      parseDifficulty();
+      mines = null;
+      revealed = new Array(rows * cols).fill(false);
+      flagged = new Array(rows * cols).fill(false);
+      started = false;
+      over = false;
+      won = false;
+      firstRow = -1;
+      firstCol = -1;
+      stopTimer();
+      seconds = 0;
+      timerEl.textContent = "0";
+    }
+
+    function newGame() {
+      resetState();
+      renderBoard();
+      setMessage("左键翻开格子开始。首次翻开后再随机布雷。", null);
+    }
+
+    difficultyEl.addEventListener("change", () => {
+      newGame();
+    });
+
+    newGameBtn.addEventListener("click", newGame);
+
+    window.addEventListener("resize", () => {
+      if (boardEl.querySelector(".cell")) {
+        const sz = cellSizePx();
+        boardEl.style.setProperty("--cell-size", sz + "px");
+      }
+    });
+
+    const introOverlay = document.getElementById("introOverlay");
+    const startGameBtn = document.getElementById("startGameBtn");
+    startGameBtn.addEventListener("click", () => {
+      introOverlay.style.display = "none";
+      newGame();
+    });
+  </script>
+</body>
+</html>

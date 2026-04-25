@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>贪吃蛇 · 休闲小游戏</title>
+  <style>
+    :root { --bg:#0b1020; --panel:#111827; --line:#334155; --text:#e5e7eb; --muted:#94a3b8; --food:#f43f5e; --snake:#22c55e; --head:#86efac; }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0; min-height: 100vh; display: grid; place-items: center; padding: 14px;
+      background: var(--bg); color: var(--text); font-family: "Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    }
+    .app { width: min(95vw, 620px); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 14px; }
+    .head,.toolbar { display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .head { margin-bottom: 8px; } .toolbar { margin-bottom: 10px; }
+    h1 { margin: 0; font-size: 28px; }
+    button, select { border:1px solid #475569; background:#0f172a; color:#e5e7eb; border-radius:10px; padding:8px 10px; cursor:pointer; }
+    #msg { min-height: 18px; color: var(--muted); font-size: 13px; margin-bottom: 8px; }
+    .board {
+      width:min(88vw,520px); aspect-ratio:1/1; margin:0 auto; background:#020617; border:2px solid #334155; border-radius:12px; padding:8px;
+      display:grid; grid-template-columns:repeat(20,1fr); gap:2px;
+    }
+    .cell { border-radius:2px; background:#0b1224; }
+    .snake { background: var(--snake); }
+    .head-cell {
+      background: var(--head);
+      box-shadow: 0 0 0 1px rgba(255,255,255,.65) inset, 0 0 10px rgba(134,239,172,.35);
+      position: relative;
+    }
+    .head-cell::after {
+      content: "";
+      position: absolute;
+      inset: 22%;
+      border-radius: 3px;
+      background: rgba(5, 46, 22, 0.35);
+    }
+    .food { background: var(--food); }
+    .intro-overlay { position:fixed; inset:0; z-index:20; background:rgba(2,6,23,.72); display:grid; place-items:center; padding:16px; }
+    .intro-panel { width:min(560px,100%); background:#0f172a; border:1px solid #334155; border-radius:14px; padding:16px; }
+    .intro-panel h2 { margin:0 0 8px; }
+    .intro-panel p { margin:0 0 8px; color:#cbd5e1; font-size:14px; line-height:1.6; }
+  </style>
+</head>
+<body>
+  <div id="introOverlay" class="intro-overlay">
+    <div class="intro-panel">
+      <h2>贪吃蛇 · 玩法说明</h2>
+      <p>方向键控制移动，吃到食物会变长并加分。</p>
+      <p>可穿越边界从另一侧出现；只有撞到自己才会结束。可调整速度难度。</p>
+      <button id="startGameBtn" type="button">开始游戏</button>
+    </div>
+  </div>
+  <main class="app">
+    <div class="head">
+      <h1>贪吃蛇</h1>
+      <div>分数：<strong id="score">0</strong></div>
+    </div>
+    <div class="toolbar">
+      <div>
+        <select id="speed">
+          <option value="150">简单</option>
+          <option value="110" selected>普通</option>
+          <option value="80">困难</option>
+        </select>
+      </div>
+      <button id="restartBtn" type="button">重新开始</button>
+    </div>
+    <div id="msg">按方向键开始移动。</div>
+    <section id="board" class="board"></section>
+  </main>
+  <script>
+    const SIZE = 20;
+    const boardEl = document.getElementById("board");
+    const scoreEl = document.getElementById("score");
+    const msgEl = document.getElementById("msg");
+    const speedEl = document.getElementById("speed");
+    let snake = [], dir = [1,0], nextDir = [1,0], food = [10,10], score = 0, timer = null, running = false;
+    function key(x,y){ return `${x},${y}`; }
+    function placeFood() {
+      const used = new Set(snake.map(([x,y]) => key(x,y)));
+      const empty = [];
+      for (let y=0;y<SIZE;y++) for (let x=0;x<SIZE;x++) if (!used.has(key(x,y))) empty.push([x,y]);
+      food = empty[(Math.random()*empty.length)|0] || [0,0];
+    }
+    function reset() {
+      snake = [[5,10],[4,10],[3,10]];
+      dir = [1,0]; nextDir = [1,0];
+      score = 0; scoreEl.textContent = "0"; running = true; msgEl.textContent = "开始！";
+      placeFood(); render(); startLoop();
+    }
+    function startLoop() {
+      if (timer) clearInterval(timer);
+      timer = setInterval(tick, Number(speedEl.value));
+    }
+    function tick() {
+      if (!running) return;
+      dir = nextDir;
+      const [hx, hy] = snake[0];
+      const nx = (hx + dir[0] + SIZE) % SIZE;
+      const ny = (hy + dir[1] + SIZE) % SIZE;
+      if (snake.some(([x,y]) => x===nx && y===ny)) return gameOver("撞到自己了，游戏结束。");
+      snake.unshift([nx, ny]);
+      if (nx === food[0] && ny === food[1]) {
+        score += 10; scoreEl.textContent = String(score); placeFood(); msgEl.textContent = "吃到了！";
+      } else snake.pop();
+      render();
+    }
+    function gameOver(text) { running = false; msgEl.textContent = `${text} 得分 ${score}。`; }
+    function render() {
+      boardEl.innerHTML = "";
+      const snakeSet = new Set(snake.map(([x,y]) => key(x,y)));
+      const headKey = key(snake[0][0], snake[0][1]);
+      const foodKey = key(food[0], food[1]);
+      for (let y=0;y<SIZE;y++) for (let x=0;x<SIZE;x++) {
+        const k = key(x,y); const d = document.createElement("div"); d.className = "cell";
+        if (k === foodKey) d.classList.add("food");
+        if (snakeSet.has(k)) d.classList.add(k===headKey ? "head-cell" : "snake");
+        boardEl.appendChild(d);
+      }
+    }
+    window.addEventListener("keydown", (e) => {
+      const map = { ArrowUp:[0,-1], ArrowDown:[0,1], ArrowLeft:[-1,0], ArrowRight:[1,0] };
+      const nd = map[e.key]; if (!nd) return;
+      e.preventDefault();
+      if (nd[0] === -dir[0] && nd[1] === -dir[1]) return;
+      nextDir = nd;
+    });
+    document.getElementById("restartBtn").addEventListener("click", reset);
+    speedEl.addEventListener("change", () => { if (running) startLoop(); });
+    document.getElementById("startGameBtn").addEventListener("click", () => {
+      document.getElementById("introOverlay").style.display = "none";
+      reset();
+    });
+  </script>
+</body>
+</html>

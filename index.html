@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>小游戏集合</title>
+  <style>
+    :root {
+      --bg: #f6f7fb;
+      --card: #ffffff;
+      --line: #e5e7eb;
+      --text: #111827;
+      --muted: #6b7280;
+      --accent: #2563eb;
+      --chip: #eef2ff;
+    }
+
+    * { box-sizing: border-box; }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+      padding: 24px;
+    }
+
+    .container {
+      width: min(1000px, 100%);
+      margin: 0 auto;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: clamp(26px, 4vw, 34px);
+    }
+
+    .subtitle {
+      margin: 0 0 20px;
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .filters {
+      display: grid;
+      grid-template-columns: 1fr 220px;
+      gap: 10px;
+      margin: 0 0 16px;
+    }
+
+    .search-input,
+    .tag-select {
+      width: 100%;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #0f172a;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 14px;
+      outline: none;
+    }
+
+    .search-input:focus,
+    .tag-select:focus {
+      border-color: #93c5fd;
+      box-shadow: 0 0 0 3px rgba(147, 197, 253, 0.25);
+    }
+
+    .list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+
+    .card {
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 16px;
+      box-shadow: 0 12px 28px rgba(15, 23, 42, 0.08);
+      aspect-ratio: 1 / 1;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
+    }
+
+    .card:hover {
+      transform: translateY(-3px);
+      border-color: #cbd5e1;
+      box-shadow: 0 18px 36px rgba(15, 23, 42, 0.12);
+    }
+
+    .top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 10px;
+    }
+
+    .meta {
+      display: grid;
+      gap: 6px;
+    }
+
+    .tag {
+      width: fit-content;
+      font-size: 11px;
+      color: #4338ca;
+      background: var(--chip);
+      border: 1px solid #c7d2fe;
+      border-radius: 999px;
+      padding: 2px 8px;
+      font-weight: 600;
+    }
+
+    .name {
+      font-size: 21px;
+      font-weight: 700;
+    }
+
+    .jump {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-radius: 10px;
+      padding: 8px 12px;
+      text-decoration: none;
+      font-size: 13px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .jump:hover {
+      border-color: #93c5fd;
+      background: #dbeafe;
+    }
+
+    .tech-title {
+      margin: 0;
+      color: #1f2937;
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.02em;
+    }
+
+    .tech-list {
+      margin: 8px 0 0;
+      padding-left: 18px;
+      color: #374151;
+      font-size: 13px;
+      line-height: 1.55;
+      display: grid;
+      gap: 6px;
+    }
+
+    .hint {
+      margin-top: 16px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    .no-result {
+      display: none;
+      margin: 8px 0 4px;
+      color: #64748b;
+      font-size: 13px;
+    }
+
+    @media (max-width: 760px) {
+      .filters {
+        grid-template-columns: 1fr;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="container">
+    <h1>小游戏集合</h1>
+    <p class="subtitle">按右侧快捷键可直接跳转。页面内也可按同样数字键开始对应小游戏。</p>
+    <div class="filters">
+      <input id="searchInput" class="search-input" type="search" placeholder="搜索游戏名或技术关键词，例如：网格 / 粒子 / 回溯" />
+      <select id="tagFilter" class="tag-select">
+        <option value="">全部标签</option>
+      </select>
+    </div>
+    <section class="list" id="cardList">
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">休闲</span>
+            <div class="name">翻页时钟</div>
+          </div>
+          <a class="jump" href="./flip-clock.html" data-key="1">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>使用 `Date` 获取时间，并在整秒边界对齐刷新，避免计时漂移。</li>
+          <li>通过轻量 DOM 更新渲染时分秒，减少不必要重绘。</li>
+          <li>结合 Fullscreen API 与秒位显隐控制，支持沉浸式展示。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">益智</span>
+            <div class="name">扫雷小游戏</div>
+          </div>
+          <a class="jump" href="./minesweeper.html" data-key="2">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>基于二维网格与邻居遍历计算数字提示，保持规则一致性。</li>
+          <li>首次点击后才布雷，并排除九宫格，确保开局安全。</li>
+          <li>空白区域用 BFS 连锁展开，配合旗子、计时与胜负状态管理。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">益智</span>
+            <div class="name">数独小游戏</div>
+          </div>
+          <a class="jump" href="./sudoku.html" data-key="3">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>采用回溯算法生成完整盘面，再按难度挖空构建题目。</li>
+          <li>每次挖空都做唯一解检测，保证题面可解且答案唯一。</li>
+          <li>支持笔记模式、错误高亮与数字统计，提升解题反馈体验。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">解压</span>
+            <div class="name">粒子沙盒</div>
+          </div>
+          <a class="jump" href="./particle-sandbox.html" data-key="4">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>使用 Canvas + `requestAnimationFrame` 驱动高频粒子动画循环。</li>
+          <li>粒子由位置、速度与寿命参数更新，加入阻尼和速度上限稳定系统。</li>
+          <li>鼠标映射为向量力场，支持吸引/排斥/旋转，并叠加主题与爆炸交互。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">益智</span>
+            <div class="name">2048</div>
+          </div>
+          <a class="jump" href="./game-2048.html" data-key="5">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>将四个方向统一映射为“向左合并”，复用同一套合并规则降低逻辑重复。</li>
+          <li>每步移动后随机生成 2/4 新块，结合空位检测与相邻可合并检测判断终局。</li>
+          <li>记录分数与本地最高分，支持键盘方向键和触屏滑动双端操作。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">益智</span>
+            <div class="name">滑块拼图</div>
+          </div>
+          <a class="jump" href="./sliding-puzzle.html" data-key="6">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>使用一维数组映射二维棋盘，通过索引换算快速判断相邻块是否可移动。</li>
+          <li>打乱阶段采用“合法移动随机游走”，天然保证题面可解，避免无解局面。</li>
+          <li>支持 3x3/4x4 难度切换，并实时统计步数与用时，形成完整挑战反馈。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">解压</span>
+            <div class="name">泡沫粒子画板</div>
+          </div>
+          <a class="jump" href="./bubble-painter.html" data-key="7">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>通过鼠标轨迹实时喷涂粒子，粒子携带速度、寿命与半径等状态。</li>
+          <li>使用逐帧更新与透明尾迹混合，营造流动柔和的泡沫拖尾效果。</li>
+          <li>支持滚轮调笔刷、键盘切色板与清屏，增强放松创作体验。</li>
+        </ul>
+      </article>
+
+      <article class="card">
+        <div class="top">
+          <div class="meta">
+            <span class="tag">休闲</span>
+            <div class="name">贪吃蛇</div>
+          </div>
+          <a class="jump" href="./snake.html" data-key="8">开始游戏</a>
+        </div>
+        <p class="tech-title">技术实现</p>
+        <ul class="tech-list">
+          <li>基于固定网格进行蛇身状态更新，方向输入与移动步进解耦。</li>
+          <li>食物随机生成时避开蛇身占位，确保每次都可达且可继续游戏。</li>
+          <li>支持边界穿越与自撞判定，配合速度档位控制和实时计分反馈。</li>
+        </ul>
+      </article>
+    </section>
+    <div id="noResult" class="no-result">没有匹配结果，试试更短关键词或切换标签。</div>
+    <p class="hint">快捷键：1 翻页时钟，2 扫雷，3 数独，4 粒子沙盒，5 2048，6 滑块拼图，7 泡沫粒子画板，8 贪吃蛇。</p>
+  </main>
+
+  <script>
+    const keyToPage = {
+      "1": "./flip-clock.html",
+      "2": "./minesweeper.html",
+      "3": "./sudoku.html",
+      "4": "./particle-sandbox.html",
+      "5": "./game-2048.html",
+      "6": "./sliding-puzzle.html",
+      "7": "./bubble-painter.html",
+      "8": "./snake.html"
+    };
+
+    const cards = Array.from(document.querySelectorAll(".card"));
+    const searchInput = document.getElementById("searchInput");
+    const tagFilter = document.getElementById("tagFilter");
+    const noResult = document.getElementById("noResult");
+
+    function normalize(text) {
+      return text.toLowerCase().replace(/\s+/g, " ").trim();
+    }
+
+    function cardTag(card) {
+      return card.querySelector(".tag")?.textContent?.trim() || "";
+    }
+
+    function cardSearchText(card) {
+      const name = card.querySelector(".name")?.textContent || "";
+      const tag = cardTag(card);
+      const tech = card.querySelector(".tech-list")?.textContent || "";
+      return normalize(`${name} ${tag} ${tech}`);
+    }
+
+    // 动态生成标签筛选项，避免手工维护。
+    const uniqueTags = Array.from(new Set(cards.map(cardTag))).filter(Boolean);
+    uniqueTags.forEach((tag) => {
+      const option = document.createElement("option");
+      option.value = tag;
+      option.textContent = tag;
+      tagFilter.appendChild(option);
+    });
+
+    function applyFilters() {
+      const q = normalize(searchInput.value);
+      const selectedTag = tagFilter.value;
+      let visibleCount = 0;
+
+      cards.forEach((card) => {
+        const tagOk = !selectedTag || cardTag(card) === selectedTag;
+        const textOk = !q || cardSearchText(card).includes(q);
+        const visible = tagOk && textOk;
+        card.style.display = visible ? "" : "none";
+        if (visible) visibleCount++;
+      });
+
+      noResult.style.display = visibleCount === 0 ? "block" : "none";
+    }
+
+    searchInput.addEventListener("input", applyFilters);
+    tagFilter.addEventListener("change", applyFilters);
+
+    window.addEventListener("keydown", (e) => {
+      const tagName = document.activeElement?.tagName;
+      if (tagName === "INPUT" || tagName === "SELECT" || tagName === "TEXTAREA") return;
+      const target = keyToPage[e.key];
+      if (target) window.location.href = target;
+    });
+  </script>
+</body>
+</html>
